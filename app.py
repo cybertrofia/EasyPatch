@@ -7,7 +7,7 @@ import sys
 import threading
 from collections.abc import Callable
 import customtkinter as ctk
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 import network_tools as net
 
 TipoAccion = Callable[[], tuple[bool, str, str]]
@@ -58,6 +58,7 @@ class EasyPatch(ctk.CTk):
             self.iconbitmap(str(icono))
 
         fondo_app = _recurso_app("fondo.png")
+        
         if fondo_app.is_file():
             fondo = Image.open(fondo_app).convert("RGBA")
             fondo = fondo.resize((520, 620), Image.Resampling.LANCZOS)
@@ -77,47 +78,37 @@ class EasyPatch(ctk.CTk):
         self._cerrando: bool = False
         self.protocol("WM_DELETE_WINDOW", self._cerrar_aplicacion)
 
-        encabezado = ctk.CTkFrame(
-            self,
-            fg_color="transparent",
-        )
-        encabezado.pack(fill="x", padx=32, pady=(28, 20))
+        if fondo_app.is_file():
+            encabezado = fondo.crop((32, 28, 488, 128)).copy() # type: ignore
+            logo_app = _recurso_app("icono.png")
+            if logo_app.is_file():
+                logo = Image.open(logo_app).convert("RGBA")
+                logo.thumbnail((82, 82), Image.Resampling.LANCZOS)
+                encabezado.alpha_composite(logo, (0, -8))
 
-        logo_app = _recurso_app("icono.png")
-        if logo_app.is_file():
-            imagen = Image.open(logo_app).convert("RGBA")
-            self.logo_imagen = ctk.CTkImage(
-                light_image=imagen,
-                dark_image=imagen,
-                size=(82, 82),
+            try:
+                fuente_titulo = ImageFont.truetype("segoeuib.ttf", 30)
+                fuente_subtitulo = ImageFont.truetype("seguisb.ttf", 16)
+            except OSError:
+                fuente_titulo = ImageFont.load_default()
+                fuente_subtitulo = ImageFont.load_default()
+
+            dibujo = ImageDraw.Draw(encabezado)
+            dibujo.text((96, 0), "EasyPatch", font=fuente_titulo, fill="#ffffff")
+            dibujo.text((96, 40), "Mejora tu conexión", font=fuente_subtitulo, fill="#aebbd4")
+
+            self.encabezado_imagen = ctk.CTkImage(
+                light_image=encabezado,
+                dark_image=encabezado,
+                size=(456, 100),
             )
             ctk.CTkLabel(
-                encabezado,
-                image=self.logo_imagen,
+                self,
+                image=self.encabezado_imagen,
                 text="",
-            ).grid(row=0, column=0, rowspan=2, padx=(0, 14), sticky="w")
-
-        textos_encabezado = ctk.CTkFrame(
-            encabezado,
-            fg_color="transparent",
-        )
-        textos_encabezado.grid(row=0, column=1, rowspan=2, sticky="w")
-
-        ctk.CTkLabel(
-            textos_encabezado,
-            text="EasyPatch",
-            text_color="#ffffff",
-            font=ctk.CTkFont(size=30, weight="bold"),
-            anchor="w",
-        ).pack(fill="x")
-
-        ctk.CTkLabel(
-            textos_encabezado,
-            text="Mejora tu conexión",
-            text_color="#aebbd4",
-            font=ctk.CTkFont(size=16),
-            anchor="w",
-        ).pack(fill="x", pady=(2, 0))
+                fg_color="transparent",
+                corner_radius=0,
+            ).place(x=32, y=28)
 
         contenido = ctk.CTkFrame(
             self,
@@ -126,7 +117,7 @@ class EasyPatch(ctk.CTk):
             border_width=1,
             border_color=BORDE_TARJETA,
         )
-        contenido.pack(fill="both", expand=True, padx=32, pady=(0, 28))
+        contenido.pack(fill="both", expand=True, padx=32, pady=(128, 28))
 
         es_admin = net.admin_check()
         admin_txt = (
