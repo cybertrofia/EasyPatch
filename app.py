@@ -3,9 +3,11 @@
 # pyright: reportUnknownArgumentType=false, reportMissingParameterType=false
 from pathlib import Path
 import os
+import sys
 import threading
 from collections.abc import Callable
 import customtkinter as ctk
+from PIL import Image
 import network_tools as net
 
 TipoAccion = Callable[[], tuple[bool, str, str]]
@@ -17,6 +19,16 @@ COLOR_VERDE = ("#1e7e34", "#2ecc71")
 COLOR_AMARILLO = ("#b7791f", "#f1c40f")
 COLOR_ROJO = ("#c0392b", "#e74c3c")
 COLOR_NEUTRO = ("gray20", "gray80")
+FONDO_ACENTO = ("#09152f", "#09152f")
+FONDO_TARJETA = ("#101e3b", "#101e3b")
+BORDE_TARJETA = ("#26375c", "#26375c")
+
+
+def _recurso_app(nombre: str) -> Path:
+    base_dir = Path(
+        getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)
+    )
+    return base_dir / "assets" / nombre
 
 
 def _ruta_backup_predeterminada() -> Path:
@@ -32,31 +44,89 @@ def _ruta_backup_predeterminada() -> Path:
         )
     return base_dir / "ReparadorRed" / "ip_backup.json"
 
-
 class EasyPatch(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
 
         self.title("EasyPatch")
-        self.geometry("480x440")
+        self.geometry("520x620")
+        self.minsize(520, 620)
         self.resizable(False, False)
+        self.configure(fg_color=FONDO_ACENTO)
+        icono = _recurso_app("EasyPatch.ico")
+        if icono.is_file():
+            self.iconbitmap(str(icono))
+
+        fondo_app = _recurso_app("fondo.png")
+        if fondo_app.is_file():
+            fondo = Image.open(fondo_app).convert("RGBA")
+            fondo = fondo.resize((520, 620), Image.Resampling.LANCZOS)
+            self.fondo_imagen = ctk.CTkImage(
+                light_image=fondo,
+                dark_image=fondo,
+                size=(520, 620),
+            )
+            ctk.CTkLabel(
+                self,
+                image=self.fondo_imagen,
+                text="",
+            ).place(x=0, y=0, relwidth=1, relheight=1)
 
         self.ruta_backup: Path = _ruta_backup_predeterminada()
         self.botones: list[ctk.CTkButton] = []
         self._cerrando: bool = False
         self.protocol("WM_DELETE_WINDOW", self._cerrar_aplicacion)
 
-        ctk.CTkLabel(
+        encabezado = ctk.CTkFrame(
             self,
-            text="EasyPatch",
-            font=ctk.CTkFont(size=28, weight="bold"),
-        ).pack(pady=(18, 0))
+            fg_color="transparent",
+        )
+        encabezado.pack(fill="x", padx=32, pady=(28, 20))
+
+        logo_app = _recurso_app("icono.png")
+        if logo_app.is_file():
+            imagen = Image.open(logo_app).convert("RGBA")
+            self.logo_imagen = ctk.CTkImage(
+                light_image=imagen,
+                dark_image=imagen,
+                size=(82, 82),
+            )
+            ctk.CTkLabel(
+                encabezado,
+                image=self.logo_imagen,
+                text="",
+            ).grid(row=0, column=0, rowspan=2, padx=(0, 14), sticky="w")
+
+        textos_encabezado = ctk.CTkFrame(
+            encabezado,
+            fg_color="transparent",
+        )
+        textos_encabezado.grid(row=0, column=1, rowspan=2, sticky="w")
 
         ctk.CTkLabel(
+            textos_encabezado,
+            text="EasyPatch",
+            text_color="#ffffff",
+            font=ctk.CTkFont(size=30, weight="bold"),
+            anchor="w",
+        ).pack(fill="x")
+
+        ctk.CTkLabel(
+            textos_encabezado,
+            text="Mejora tu conexión",
+            text_color="#aebbd4",
+            font=ctk.CTkFont(size=16),
+            anchor="w",
+        ).pack(fill="x", pady=(2, 0))
+
+        contenido = ctk.CTkFrame(
             self,
-            text="Mejora tu Conexión",
-            font=ctk.CTkFont(size=20, weight="bold"),
-        ).pack(pady=(4, 4))
+            fg_color=FONDO_TARJETA,
+            corner_radius=18,
+            border_width=1,
+            border_color=BORDE_TARJETA,
+        )
+        contenido.pack(fill="both", expand=True, padx=32, pady=(0, 28))
 
         es_admin = net.admin_check()
         admin_txt = (
@@ -66,11 +136,15 @@ class EasyPatch(ctk.CTk):
         )
         admin_color = COLOR_VERDE if es_admin else COLOR_AMARILLO
         ctk.CTkLabel(
-            self,
+            contenido,
             text=admin_txt,
             text_color=admin_color,
             font=ctk.CTkFont(size=12),
-        ).pack(pady=(0, 14))
+            fg_color=("transparent"),
+            corner_radius=12,
+            padx=12,
+            pady=6,
+        ).pack(pady=(18, 16))
 
         acciones = [
             ("Limpiar caché DNS", net.flush_dns),
@@ -80,30 +154,43 @@ class EasyPatch(ctk.CTk):
 
         for texto, funcion in acciones:
             btn = ctk.CTkButton(
-                self,
+                contenido,
                 text=texto,
-                height=38,
-                width=300,
+                height=44,
+                width=388,
+                corner_radius=12,
+                border_width=0,
+                font=ctk.CTkFont(size=13, weight="bold"),
+                fg_color=("gray92", "gray28"),
+                hover_color=("gray84", "gray38"),
+                text_color=("gray15", "gray95"),
                 command=lambda f=funcion, t=texto: self._ejecutar_en_hilo(t, f),
             )
             btn.pack(pady=6)
             self.botones.append(btn)
 
         self.lbl_estado = ctk.CTkLabel(
-            self,
+            contenido,
             text="Elegí una acción para empezar.",
-            wraplength=430,
-            font=ctk.CTkFont(size=13),
+            wraplength=390,
+            justify="left",
+            anchor="w",
+            font=ctk.CTkFont(size=12),
+            text_color=("gray35", "gray75"),
         )
-        self.lbl_estado.pack(pady=(14, 8))
+        self.lbl_estado.pack(padx=22, pady=(16, 8), fill="x")
 
         self.txt_log = ctk.CTkTextbox(
-            self,
-            width=430,
-            height=130,
+            contenido,
+            width=400,
+            height=172,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDE_TARJETA,
+            fg_color=("gray96", "gray18"),
             font=ctk.CTkFont(family="Consolas", size=11),
         )
-        self.txt_log.pack(pady=(0, 16))
+        self.txt_log.pack(padx=22, pady=(0, 20))
         self.txt_log.configure(state="disabled")
 
     def _renovar_ip_con_backup(self) -> tuple[bool, str, str]:

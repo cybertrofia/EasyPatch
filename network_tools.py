@@ -344,7 +344,7 @@ def renovar_ips_segura(ruta_backup: Path = BACKUP_PATH) -> tuple[bool, str, str]
         )
     log_completo: str = "\n\n".join(logs)
     if renovados > 0 and not fallos:
-        return True, f"Renovación completa ({ruta_backup.name}): {', '.join(exitos)}.", log_completo
+        return True, f"Renovación completa: {', '.join(exitos)}.", log_completo
     if renovados > 0 and fallos:
         return (
             False,
