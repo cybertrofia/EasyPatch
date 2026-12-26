@@ -19,7 +19,7 @@ LOCAL_BASE = (
         else Path.home() / "AppData" / "Local"
     )
 )
-BACKUP_PATH: Path = LOCAL_BASE / "ReparadorRed" / "ip_backup.json"
+BACKUP_PATH: Path = LOCAL_BASE / "EasyPatch" / "ip_backup.json"
 _ultimo_backup_ok: bool = False
 IGNORAR_ADAPTADORES: tuple[str, ...] = ("isatap", "teredo", "loopback", "6to4")
 @dataclass
@@ -92,22 +92,28 @@ def _parsear_adaptadores_ipconfig(salida: str) -> list[AdaptadorSnapshot]:
     for linea in salida.splitlines():
         if not linea.strip():
             continue
-        if not linea.startswith((" ", "\t")) and linea.rstrip().endswith(":"):
-            encabezado_low = linea.lower()
+        linea_limpia = linea.strip()
+        if linea_limpia.endswith(":"):
+            encabezado_low = linea_limpia.lower()
             if any(
                 texto in encabezado_low
                 for texto in ("windows ip configuration", "configuración ip de windows")
             ):
                 actual = None
                 continue
-            nombre = _normalizar_nombre_adaptador(linea.rstrip()[:-1])
-            if not nombre:
-                actual = None
+            if (
+                "adapter" in encabezado_low
+                or "adaptador" in encabezado_low
+                or "conexión de área local" in encabezado_low
+            ):
+                nombre = _normalizar_nombre_adaptador(linea_limpia[:-1])
+                if not nombre:
+                    actual = None
+                    continue
+                actual = AdaptadorSnapshot(nombre=nombre)
+                adaptadores.append(actual)
+                dhcp_visto = False
                 continue
-            actual = AdaptadorSnapshot(nombre=nombre)
-            adaptadores.append(actual)
-            dhcp_visto = False
-            continue
         if actual is None or ":" not in linea:
             continue
         clave, valor = [p.strip() for p in linea.split(":", 1)]

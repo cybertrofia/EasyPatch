@@ -5,6 +5,8 @@ from pathlib import Path
 import os
 import sys
 import threading
+import ctypes
+import tkinter as tk
 from collections.abc import Callable
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageFont
@@ -42,10 +44,18 @@ def _ruta_backup_predeterminada() -> Path:
             if user_profile
             else Path.home() / "AppData" / "Local"
         )
-    return base_dir / "ReparadorRed" / "ip_backup.json"
+    return base_dir / "EasyPatch" / "ip_backup.json"
 
 class EasyPatch(ctk.CTk):
     def __init__(self) -> None:
+        if sys.platform == "win32":
+            try:
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                    "cybertrofia.easypatch"
+                )
+            except (AttributeError, OSError):
+                pass
+
         super().__init__()
 
         self.title("EasyPatch")
@@ -55,13 +65,30 @@ class EasyPatch(ctk.CTk):
         self.configure(fg_color=FONDO_ACENTO)
         icono = _recurso_app("EasyPatch.ico")
         if icono.is_file():
-            self.iconbitmap(str(icono))
+            try:
+                self.iconbitmap(default=str(icono))
+            except tk.TclError:
+                pass
+
+        icono_png = _recurso_app("icono.png")
+        if icono_png.is_file():
+            try:
+                self._icono_tk = tk.PhotoImage(file=str(icono_png))
+                self.iconphoto(False, self._icono_tk)
+            except tk.TclError:
+                pass
 
         fondo_app = _recurso_app("fondo.png")
-        
+        fondo: Image.Image | None = None
+
         if fondo_app.is_file():
-            fondo = Image.open(fondo_app).convert("RGBA")
-            fondo = fondo.resize((520, 620), Image.Resampling.LANCZOS)
+            try:
+                fondo = Image.open(fondo_app).convert("RGBA")
+                fondo = fondo.resize((520, 620), Image.Resampling.LANCZOS)
+            except (OSError, ValueError):
+                fondo = None
+
+        if fondo is not None:
             self.fondo_imagen = ctk.CTkImage(
                 light_image=fondo,
                 dark_image=fondo,
@@ -78,13 +105,16 @@ class EasyPatch(ctk.CTk):
         self._cerrando: bool = False
         self.protocol("WM_DELETE_WINDOW", self._cerrar_aplicacion)
 
-        if fondo_app.is_file():
-            encabezado = fondo.crop((32, 28, 488, 128)).copy() # type: ignore
+        if fondo is not None:
+            encabezado = fondo.crop((32, 28, 488, 128)).copy()
             logo_app = _recurso_app("icono.png")
             if logo_app.is_file():
-                logo = Image.open(logo_app).convert("RGBA")
-                logo.thumbnail((82, 82), Image.Resampling.LANCZOS)
-                encabezado.alpha_composite(logo, (0, -8))
+                try:
+                    logo = Image.open(logo_app).convert("RGBA")
+                    logo.thumbnail((82, 82), Image.Resampling.LANCZOS)
+                    encabezado.paste(logo, (0, 0), logo)
+                except (OSError, ValueError):
+                    pass
 
             try:
                 fuente_titulo = ImageFont.truetype("segoeuib.ttf", 30)
